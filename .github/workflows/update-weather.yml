@@ -1,4 +1,4 @@
-name: Update Weather & Deploy Pages
+name: Update Hong Kong Weather & Publish
 
 on:
   schedule:
@@ -16,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages-and-weather
+  group: update-weather-and-publish
   cancel-in-progress: false
 
 env:
@@ -25,22 +25,27 @@ env:
   WEATHER_LOCATION: "新界 • 錦田監測點"
 
 jobs:
-  update-weather:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+  update-and-publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Python
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Fetch latest weather and update data.json
+      - name: Fetch latest weather and append to data.json
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: python fetch_weather.py
 
-      - name: Commit and push updated data.json
+      - name: Commit and push updated data.json to main
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -50,32 +55,9 @@ jobs:
           else
             HKT_NOW=$(TZ="Asia/Hong_Kong" date "+%Y-%m-%d %H:%M HKT")
             git commit -m "chore: update weather data (${HKT_NOW})"
-            git push
+            git push origin main
           fi
 
-  deploy-pages:
-    needs: [update-weather]
-    if: always() && (needs.update-weather.result == 'success' || needs.update-weather.result == 'skipped')
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Checkout latest main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload static site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "."
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Sync main branch to gh-pages
+        run: |
+          git push origin HEAD:gh-pages --force
