@@ -18,7 +18,7 @@ HK_TZ = ZoneInfo("Asia/Hong_Kong")
 
 DEFAULT_LAT = 22.44
 DEFAULT_LON = 114.06
-DEFAULT_LOCATION = "錦田（香港）"
+DEFAULT_LOCATION = "新界 • 錦田監測點"
 DEFAULT_OUTPUT = "data.json"
 
 WMO_WEATHER_CODES: dict[int, str] = {
@@ -71,7 +71,7 @@ def fetch_current_weather(lat: float, lon: float) -> dict:
         {
             "latitude": f"{lat:.4f}",
             "longitude": f"{lon:.4f}",
-            "current": "temperature_2m,relative_humidity_2m,weather_code",
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code",
             "timezone": "Asia/Hong_Kong",
         }
     )
@@ -85,11 +85,15 @@ def fetch_current_weather(lat: float, lon: float) -> dict:
     raw_obs = current.get("time")
     observed_at = f"{raw_obs}:00+08:00" if raw_obs and len(raw_obs) == 16 else (raw_obs or now_hk.isoformat())
     code = int(current["weather_code"])
+    temp_c = round(float(current["temperature_2m"]), 1)
+    feels_like_raw = current.get("apparent_temperature")
+    feels_like_c = round(float(feels_like_raw), 1) if feels_like_raw is not None else temp_c
 
     return {
         "timestamp": now_hk.isoformat(),
         "observed_at": observed_at,
-        "temperature_c": round(float(current["temperature_2m"]), 1),
+        "temperature_c": temp_c,
+        "feels_like_c": feels_like_c,
         "humidity_pct": int(round(float(current["relative_humidity_2m"]))),
         "weather_code": code,
         "weather_label": describe_weather_code(code),
@@ -102,7 +106,7 @@ def fetch_backfill_records(lat: float, lon: float, days: int) -> list[dict]:
         {
             "latitude": f"{lat:.4f}",
             "longitude": f"{lon:.4f}",
-            "hourly": "temperature_2m,relative_humidity_2m,weather_code",
+            "hourly": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code",
             "past_days": str(days),
             "forecast_days": "1",
             "timezone": "Asia/Hong_Kong",
@@ -113,6 +117,7 @@ def fetch_backfill_records(lat: float, lon: float, days: int) -> list[dict]:
     hourly = payload.get("hourly") or {}
     times = hourly.get("time") or []
     temps = hourly.get("temperature_2m") or []
+    feels = hourly.get("apparent_temperature") or []
     hums = hourly.get("relative_humidity_2m") or []
     codes = hourly.get("weather_code") or []
 
@@ -120,20 +125,27 @@ def fetch_backfill_records(lat: float, lon: float, days: int) -> list[dict]:
     cutoff = now_hk - timedelta(minutes=30)
     records: list[dict] = []
 
-    for t_str, temp, hum, code in zip(times, temps, hums, codes):
-        if temp is None or hum is None or code is None:
-            continue
+    for idx, t_str in enumerate(times):
         if not (t_str.endswith("T08:00") or t_str.endswith("T20:00")):
+            continue
+        temp = temps[idx] if idx < len(temps) else None
+        hum = hums[idx] if idx < len(hums) else None
+        code = codes[idx] if idx < len(codes) else None
+        feel = feels[idx] if idx < len(feels) else None
+        if temp is None or hum is None or code is None:
             continue
         dt = datetime.fromisoformat(f"{t_str}:00+08:00")
         if dt >= cutoff:
             continue
         code_int = int(code)
+        temp_c = round(float(temp), 1)
+        feels_like_c = round(float(feel), 1) if feel is not None else temp_c
         records.append(
             {
                 "timestamp": dt.isoformat(),
                 "observed_at": dt.isoformat(),
-                "temperature_c": round(float(temp), 1),
+                "temperature_c": temp_c,
+                "feels_like_c": feels_like_c,
                 "humidity_pct": int(round(float(hum))),
                 "weather_code": code_int,
                 "weather_label": describe_weather_code(code_int),
@@ -147,7 +159,6 @@ def load_data(path: Path, lat: float, lon: float, location_name: str) -> dict:
         with path.open("r", encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, list):
-            # Support legacy array-only data.json format
             return {
                 "location": {
                     "name": location_name,
@@ -243,7 +254,7 @@ def main() -> int:
 
     print(
         f"Appended weather record for {args.location} ({args.lat}, {args.lon}): "
-        f"{record['temperature_c']}°C, {record['humidity_pct']}%, "
+        f"{record['temperature_c']}°C (feels {record['feels_like_c']}°C), {record['humidity_pct']}%, "
         f"WMO {record['weather_code']} ({record['weather_label']}) @ {record['timestamp']}"
     )
     return 0

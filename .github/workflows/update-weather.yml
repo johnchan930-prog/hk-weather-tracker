@@ -17,7 +17,7 @@ concurrency:
 env:
   WEATHER_LAT: "22.44"
   WEATHER_LON: "114.06"
-  WEATHER_LOCATION: "錦田（香港）"
+  WEATHER_LOCATION: "新界 • 錦田監測點"
 
 jobs:
   update-weather:

@@ -1,31 +1,31 @@
-# 香港天氣自動紀錄網頁（Hong Kong Weather Tracker）
+# 香港氣象監測站（Hong Kong Weather Tracker）
 
-全自動抓取並紀錄香港指定座標（預設：**錦田 `22.44°N, 114.06°E`**）嘅即時氣溫、相對濕度與 WMO 天氣代碼，透過 GitHub Actions 每 12 小時自動更新 `data.json`，並以 GitHub Pages 即時展示最新天氣及歷史走勢圖表。
+全自動抓取並紀錄香港指定座標（預設：**新界 • 錦田監測點 `22.44°N, 114.06°E`**）嘅氣溫、體感溫度、相對濕度與 WMO 天氣代碼，透過 GitHub Actions 每 12 小時自動更新 `data.json`，並以 GitHub Pages 部署你設計嘅即時天氣監測與溫差對比儀表板。
 
-## 專案架構
+## 專案檔案
 
-- `fetch_weather.py`：使用 Python 標準函式庫（無需安裝額外套件）向 [Open-Meteo API](https://open-meteo.com/) 抓取最新氣溫、濕度與天氣代碼，並連同香港時間（`Asia/Hong_Kong`）時間戳記追加寫入 `data.json`。
-- `data.json`：儲存地點資訊與所有歷史天氣紀錄。
-- `.github/workflows/update-weather.yml`：GitHub Actions 自動排程，每日 **香港時間 08:00（00:00 UTC）及 20:00（12:00 UTC）** 自動執行並推送更新，亦支援於 GitHub Actions 頁面手動觸發（`workflow_dispatch`）。
-- `index.html`：響應式天氣紀錄儀表板，讀取 `data.json` 並顯示最新天氣卡片、統計摘要、溫度／濕度雙軸互動圖表、歷史明細表格及 CSV 匯出功能。
+- `fetch_weather.py`：使用 Python 標準函式庫（零外部依賴）呼叫 [Open-Meteo API](https://open-meteo.com/)，抓取最新氣溫（`temperature_2m`）、體感溫度（`apparent_temperature`）、相對濕度（`relative_humidity_2m`）與天氣代碼（`weather_code`），並連同香港時間（`Asia/Hong_Kong`）時間戳記追加寫入 `data.json`。
+- `data.json`：儲存監測點座標與所有每 12 小時歸檔歷史紀錄。
+- `.github/workflows/update-weather.yml`：GitHub Actions 自動排程，每日 **香港時間 08:00（00:00 UTC）及 20:00（12:00 UTC）** 自動執行並推送最新 `data.json`，亦支援手動觸發（`workflow_dispatch`）。
+- `index.html`：已串接 `data.json` 嘅即時天氣監測與溫差對比儀表板，支援：
+  - 即時天氣卡片（氣溫、體感溫度、相對濕度、早晚溫差、WMO 天氣圖示）
+  - 每日早（08:00）／晚（20:00）實際氣溫與體感溫度雙折線圖
+  - 歷史數據表格（自動計算與前 12 小時溫差）
+  - 手動刷新（重新載入 `data.json` 並即時向 Open-Meteo 同步最新實況）
 
-## 自訂監測地點（經緯度）
+## 更改監測點經緯度
 
-如要更改監測地點，只需編輯 `.github/workflows/update-weather.yml` 頂部嘅 `env` 變數：
+編輯 `.github/workflows/update-weather.yml` 頂部嘅 `env` 設定即可：
 
 ```yaml
 env:
   WEATHER_LAT: "22.44"
   WEATHER_LON: "114.06"
-  WEATHER_LOCATION: "錦田（香港）"
+  WEATHER_LOCATION: "新界 • 錦田監測點"
 ```
 
-亦可以喺本機直接以參數測試：
+本機測試指令：
 
 ```bash
-python3 fetch_weather.py --lat 22.30 --lon 114.17 --location "尖沙咀（香港）"
+python3 fetch_weather.py --lat 22.44 --lon 114.06 --location "新界 • 錦田監測點"
 ```
-
-## 更換自訂介面
-
-如果你想換入自己編寫嘅 `index.html`，只需直接覆蓋專案根目錄嘅 `index.html` 並推送到 `main` 分支，GitHub Pages 會自動重新部署。
