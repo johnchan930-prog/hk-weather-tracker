@@ -467,11 +467,12 @@
             const iconContainer = document.getElementById('weather-icon-container');
             iconContainer.className = `w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-700/50 border border-slate-600/50 flex items-center justify-center text-4xl sm:text-5xl shadow-inner transition-colors duration-300 ${currentWeather.iconColor}`;
 
-            // 計算最近兩筆紀錄 (早晚 12 小時) 溫差
+            // 計算最新紀錄與最近一筆相反時段（早 vs 晚）之早晚溫差
             if (historyRecords.length >= 2) {
                 const latest = historyRecords[historyRecords.length - 1];
-                const prev = historyRecords[historyRecords.length - 2];
-                const diff = Math.abs(latest.temp - prev.temp).toFixed(1);
+                const opposite = [...historyRecords].slice(0, -1).reverse().find(r => r.isDay !== latest.isDay);
+                const compareRec = opposite || historyRecords[historyRecords.length - 2];
+                const diff = Math.abs(currentWeather.temp - compareRec.temp).toFixed(1);
                 document.getElementById('temp-diff-badge').textContent = diff;
             } else {
                 document.getElementById('temp-diff-badge').textContent = '0.0';
