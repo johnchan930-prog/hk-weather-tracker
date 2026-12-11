@@ -1,4 +1,4 @@
-name: Update Hong Kong Weather Data
+name: Update Weather & Deploy Pages
 
 on:
   schedule:
@@ -6,12 +6,17 @@ on:
     # 12:00 UTC = 20:00 HKT (Asia/Hong_Kong, UTC+8)
     - cron: "0 0,12 * * *"
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
-  group: update-weather-data
+  group: pages-and-weather
   cancel-in-progress: false
 
 env:
@@ -21,6 +26,7 @@ env:
 
 jobs:
   update-weather:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -46,3 +52,30 @@ jobs:
             git commit -m "chore: update weather data (${HKT_NOW})"
             git push
           fi
+
+  deploy-pages:
+    needs: [update-weather]
+    if: always() && (needs.update-weather.result == 'success' || needs.update-weather.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload static site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
