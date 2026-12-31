@@ -5,7 +5,7 @@
     "longitude": 114.06,
     "timezone": "Asia/Hong_Kong"
   },
-  "updated_at": "2026-12-31T12:37:04+08:00",
+  "updated_at": "2027-01-01T03:20:45+08:00",
   "records": [
     {
       "timestamp": "2026-12-04T08:00:00+08:00",
@@ -474,6 +474,15 @@
       "humidity_pct": 85,
       "weather_code": 51,
       "weather_label": "微細毛毛雨"
+    },
+    {
+      "timestamp": "2027-01-01T03:20:45+08:00",
+      "observed_at": "2027-01-01T03:15:00+08:00",
+      "temperature_c": 15.1,
+      "feels_like_c": 11.6,
+      "humidity_pct": 64,
+      "weather_code": 2,
+      "weather_label": "部分時間有陽光"
     }
   ]
 }
